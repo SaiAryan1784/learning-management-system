@@ -1,5 +1,11 @@
 {
   "cleanUrls": true,
+  "headers": [
+    {
+      "source": "/cms-schema.json",
+      "headers": [{ "key": "Access-Control-Allow-Origin", "value": "*" }]
+    }
+  ],
   "rewrites": [
     {
       "source": "/cms-api/(.*)",

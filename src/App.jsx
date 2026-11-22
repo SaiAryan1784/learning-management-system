@@ -13,6 +13,8 @@ import { Toaster } from "sonner";
 // The seven website pages (home, about-us, blogs, help-center, resources, contact-us,
 // employee-learning-cloud) are rendered by SiteSlugPage from the website CMS content.
 const SiteSlugPage          = lazy(() => import("./pages/SiteSlugPage"));
+const SitePreviewPage       = lazy(() => import("./pages/SitePreviewPage"));
+const SiteAdminRedirect     = lazy(() => import("./pages/SiteAdminRedirect"));
 const Login                 = lazy(() => import("./pages/Login"));
 const Register              = lazy(() => import("./pages/Register"));
 const ForgotPassword         = lazy(() => import("./pages/ForgotPassword"));
@@ -120,6 +122,10 @@ function AppContent() {
         <Route path="/register"                element={<Register />} />
         <Route path="/forgot-password"         element={<ForgotPassword />} />
         <Route path="/accept-invite"           element={<AcceptInvite />} />
+        {/* The website CMS: the dashboard's live preview, and the site's own admin address
+            (which is not the LMS dashboard at /dashboard). */}
+        <Route path="/cms-preview"             element={<SitePreviewPage />} />
+        <Route path="/admin"                   element={<SiteAdminRedirect />} />
 
         {/* Dashboard shell */}
         <Route path="/dashboard" element={<ProtectedRoute><DashboardLayout /></ProtectedRoute>}>
