@@ -7,6 +7,7 @@ import FilePreview from "../../components/lesson/FilePreview";
 import { onFilePick } from "../../utils/fileInput";
 import { useAuth } from "../../auth/AuthContext";
 import { certificateCapabilities } from "../../auth/access";
+import { downloadStaffCertificates } from "../../utils/downloadCertificates";
 import { toAbsoluteUrl } from "../../utils/fileUrl";
 import CertificatePreview, {
   CertificatePrintStyles,
@@ -19,6 +20,11 @@ const inputClass =
 
 const STATUS_TONE = { active: "success", expired: "warning", revoked: "danger", renewed: "neutral" };
 const STATUS_FILTERS = ["all", "active", "expired", "revoked"];
+const STAFF_STATES = [
+  { v: "all", label: "All staff" },
+  { v: "current", label: "Current staff" },
+  { v: "removed", label: "Removed staff" },
+];
 
 const emptyDesign = {
   enabled: true,
@@ -37,7 +43,7 @@ export default function CertificateManager() {
   // get the Issued list read-only (view + download) for their own locations.
   // canDesign (canDesignTemplate) mirrors PERM.settingsUpdate — it gates every
   // navigate() to /dashboard/certificates/setup below.
-  const { canIssue, canRevoke, canEditDesigns, canDesignTemplate: canDesign } =
+  const { canIssue, canRevoke, canEditDesigns, canDesignTemplate: canDesign, canDownloadAll } =
     certificateCapabilities(hasPermission);
   const navigate = useNavigate();
   const [view, setView] = useState("issued"); // issued | designs
@@ -49,6 +55,10 @@ export default function CertificateManager() {
   const [paths, setPaths] = useState([]);
   const [loading, setLoading] = useState(true);
   const [statusFilter, setStatusFilter] = useState("all");
+  // all | current | removed. Removed people keep their certificates; this is
+  // how head office finds and downloads them after someone leaves.
+  const [staffState, setStaffState] = useState("all");
+  const [downloadingId, setDownloadingId] = useState(null);
   const [issueOpen, setIssueOpen] = useState(false);
   const [issueForm, setIssueForm] = useState({ staffId: "", courseId: "" });
   const [issuing, setIssuing] = useState(false);
@@ -74,7 +84,7 @@ export default function CertificateManager() {
   const load = async () => {
     try {
       const [certRes, staffRes, courseRes, pathRes, eligibleRes] = await Promise.all([
-        api.get("/certificates/org"),
+        api.get("/certificates/org", { params: staffState === "all" ? {} : { staffState } }),
         api.get("/staff").catch(() => ({ data: { staff: [] } })),
         api.get("/courses").catch(() => ({ data: { courses: [] } })),
         api.get("/paths").catch(() => ({ data: { paths: [] } })),
@@ -104,9 +114,34 @@ export default function CertificateManager() {
     }
   };
 
-  useEffect(() => { load(); }, []);
+  useEffect(() => { load(); }, [staffState]);
 
   const filtered = certificates.filter((c) => statusFilter === "all" || c.status === statusFilter);
+
+  // One row per removed person, for the "Former staff" table.
+  const formerStaff = (() => {
+    if (staffState !== "removed") return [];
+    const byId = new Map();
+    for (const c of certificates) {
+      const id = c.staff?.id;
+      if (!id) continue;
+      const row = byId.get(id) || { id, name: c.staff.name, email: c.staff.email, removedAt: c.staff.removedAt, count: 0 };
+      row.count += 1;
+      byId.set(id, row);
+    }
+    return [...byId.values()];
+  })();
+
+  const handleDownloadAll = async (staffId) => {
+    try {
+      setDownloadingId(staffId);
+      await downloadStaffCertificates(staffId);
+    } catch (err) {
+      toastr.error(err.message);
+    } finally {
+      setDownloadingId(null);
+    }
+  };
 
   const handleIssue = async () => {
     if (!issueForm.staffId || !issueForm.courseId) return toastr.warning("Select a staff member and a course");
@@ -343,6 +378,17 @@ export default function CertificateManager() {
                 </button>
               ))}
             </div>
+            <div className="flex items-center gap-1 bg-canvas border border-brand-border rounded-lg p-1">
+              {STAFF_STATES.map((s) => (
+                <button
+                  key={s.v}
+                  onClick={() => setStaffState(s.v)}
+                  className={`px-3 py-1.5 rounded-md text-sm font-semibold transition-colors ${staffState === s.v ? "bg-surface text-brand-text shadow-soft" : "text-brand-muted hover:text-brand-text"}`}
+                >
+                  {s.label}
+                </button>
+              ))}
+            </div>
             {canIssue && (
               <Button variant="primary" size="sm" leadingIcon={<i className="fa-solid fa-plus text-xs" />} onClick={() => setIssueOpen(true)}>
                 Issue Certificate
@@ -350,13 +396,57 @@ export default function CertificateManager() {
             )}
           </div>
 
+          {!loading && formerStaff.length > 0 && (
+            <Card padded={false} className="overflow-x-auto">
+              <h2 className="px-4 pt-4 text-sm font-semibold text-brand-text uppercase tracking-wide">Former staff</h2>
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="text-left text-caption text-brand-muted border-b border-brand-border">
+                    <th className="px-4 py-3 font-semibold">Name</th>
+                    <th className="px-4 py-3 font-semibold">Email</th>
+                    <th className="px-4 py-3 font-semibold">Removed on</th>
+                    <th className="px-4 py-3 font-semibold">Certificates</th>
+                    <th className="px-4 py-3 font-semibold text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {formerStaff.map((p) => (
+                    <tr key={p.id} className="border-b border-brand-border last:border-0">
+                      <td className="px-4 py-3 text-brand-text font-medium">{p.name || "—"}</td>
+                      <td className="px-4 py-3 text-brand-muted">{p.email || "—"}</td>
+                      <td className="px-4 py-3 text-brand-muted">{p.removedAt ? new Date(p.removedAt).toLocaleDateString() : "—"}</td>
+                      <td className="px-4 py-3 text-brand-text">{p.count}</td>
+                      <td className="px-4 py-3 text-right">
+                        {canDownloadAll && (
+                          <Button
+                            variant="secondary"
+                            size="sm"
+                            loading={downloadingId === p.id}
+                            leadingIcon={<i className="fa-solid fa-download text-xs" />}
+                            onClick={() => handleDownloadAll(p.id)}
+                          >
+                            Download all
+                          </Button>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </Card>
+          )}
+
           {loading ? (
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
               {Array.from({ length: 6 }).map((_, i) => <SkeletonCard key={i} />)}
             </div>
           ) : filtered.length === 0 ? (
             <Card padded={false}>
-              <EmptyState icon={<i className="fa-solid fa-certificate" />} title="No certificates" description="No certificates match this filter yet." />
+              {staffState === "removed" && certificates.length === 0 ? (
+                <EmptyState icon={<i className="fa-solid fa-user-slash" />} title="No removed staff" description="Certificates of people you remove will be listed here." />
+              ) : (
+                <EmptyState icon={<i className="fa-solid fa-certificate" />} title="No certificates" description="No certificates match this filter yet." />
+              )}
             </Card>
           ) : (
             <Card padded={false} className="overflow-x-auto">
@@ -374,7 +464,12 @@ export default function CertificateManager() {
                 <tbody>
                   {filtered.map((cert) => (
                     <tr key={cert._id} className="border-b border-brand-border last:border-0">
-                      <td className="px-4 py-3 text-brand-text font-medium">{cert.staff?.name || "—"}</td>
+                      <td className="px-4 py-3 text-brand-text font-medium">
+                        <span className="inline-flex items-center gap-2">
+                          {cert.staff?.name || "—"}
+                          {cert.staff?.removed && <Badge tone="neutral" size="sm">Removed</Badge>}
+                        </span>
+                      </td>
                       <td className="px-4 py-3 text-brand-text">{cert.subject?.title || cert.course?.title || "—"}</td>
                       <td className="px-4 py-3">
                         <Badge tone={STATUS_TONE[cert.status] || "neutral"} size="sm" className="capitalize">{cert.status}</Badge>

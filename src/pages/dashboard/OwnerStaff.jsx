@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import api from "../../api/api";
 import { useAuth } from "../../auth/AuthContext";
+import { PERM } from "../../auth/access";
+import { downloadStaffCertificates } from "../../utils/downloadCertificates";
 import { Link, useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
 import toastr from "toastr";
@@ -34,7 +36,8 @@ export default function OwnerStaff() {
   // permission the API enforces, so nothing is offered that would 403.
   const canCreateStaff = hasPermission("staff:create");
   const canUpdateStaff = hasPermission("staff:update");
-  const canDeleteStaff = hasPermission("staff:delete");
+  const canDeleteStaff = hasPermission(PERM.staffRemove);
+  const canDownloadAll = hasPermission(PERM.certificatesDownload);
   const canViewProgress = hasPermission("reports:read");
 
   const [staffList, setStaffList] = useState([]);
@@ -56,6 +59,9 @@ export default function OwnerStaff() {
   const [resendTarget, setResendTarget] = useState(null);
   const [resendEmail, setResendEmail] = useState("");
   const [resending, setResending] = useState(false);
+  const [removeTarget, setRemoveTarget] = useState(null);
+  const [removing, setRemoving] = useState(false);
+  const [downloadingFirst, setDownloadingFirst] = useState(false);
 
   const loadData = async () => {
     try {
@@ -132,14 +138,29 @@ export default function OwnerStaff() {
     setOpenPop(false);
   };
 
-  const handleDelete = async (id) => {
-    if (!window.confirm("Delete this staff member? This cannot be undone.")) return;
+  const handleRemove = async () => {
+    if (!removeTarget) return;
     try {
-      await api.delete(`/staff/${id}`);
-      toastr.success("Staff member deleted");
+      setRemoving(true);
+      const res = await api.delete(`/staff/${removeTarget._id}`);
+      toastr.success(res.data?.message || "Staff member removed");
+      setRemoveTarget(null);
       loadData();
     } catch (err) {
-      toastr.error(err.response?.data?.error || err.response?.data?.message || "Delete failed");
+      toastr.error(err.response?.data?.message || err.response?.data?.error || "Could not remove this person");
+    } finally {
+      setRemoving(false);
+    }
+  };
+
+  const handleDownloadFirst = async () => {
+    try {
+      setDownloadingFirst(true);
+      await downloadStaffCertificates(removeTarget._id);
+    } catch (err) {
+      toastr.error(err.message);
+    } finally {
+      setDownloadingFirst(false);
     }
   };
 
@@ -388,11 +409,11 @@ export default function OwnerStaff() {
                           <i className="fa fa-chart-line text-xs"></i>
                         </button>
                       )}
-                      {canDeleteStaff && (
+                      {canDeleteStaff && s.email !== user?.email && (
                         <button
                           className={`${actionBtn} hover:bg-brand-danger/10 hover:text-brand-danger hover:border-brand-danger`}
-                          onClick={() => handleDelete(s._id)}
-                          title="Delete Staff"
+                          onClick={() => setRemoveTarget(s)}
+                          title="Remove staff"
                         >
                           <i className="fa fa-trash text-xs"></i>
                         </button>
@@ -489,6 +510,29 @@ export default function OwnerStaff() {
             </div>
           </FormField>
         </div>
+      </Modal>
+
+      <Modal
+        isOpen={Boolean(removeTarget)}
+        onClose={() => setRemoveTarget(null)}
+        title={`Remove ${removeTarget?.user?.name || removeTarget?.email || "this person"}?`}
+        maxWidth="max-w-md"
+        footer={
+          <>
+            <Button variant="ghost" onClick={() => setRemoveTarget(null)}>Cancel</Button>
+            {canDownloadAll && removeTarget?.user && (
+              <Button variant="ghost" loading={downloadingFirst} onClick={handleDownloadFirst}>
+                Download certificates first
+              </Button>
+            )}
+            <Button variant="danger" loading={removing} onClick={handleRemove}>Remove</Button>
+          </>
+        }
+      >
+        <p className="text-sm text-brand-muted">
+          They lose access to Learning Opts straight away and their seat is freed. Their completed certificates are
+          kept, and stay downloadable from Certificates Admin under Removed staff.
+        </p>
       </Modal>
 
       <Modal
