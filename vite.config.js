@@ -32,6 +32,11 @@ function buildIdPlugin() {
 
 export default defineConfig({
   plugins: [react(), buildIdPlugin()],
+  test: {
+    environment: "jsdom",
+    include: ["src/**/*.test.{js,jsx}"],
+    setupFiles: ["src/site/__tests__/setup.js"],
+  },
   resolve: {
     alias: [
       // Exact match — redirects `import toastr from "toastr"` to sonner wrapper.
