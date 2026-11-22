@@ -10,13 +10,11 @@ import NewVersionBanner from "./components/NewVersionBanner";
 import { Toaster } from "sonner";
 
 /* ── Public pages ─────────────────────────────────────── */
-const Landing               = lazy(() => import("./pages/Landing"));
-const EmployeeLearningCloud = lazy(() => import("./pages/EmployeeLearningCloud"));
-const AboutUs               = lazy(() => import("./pages/AboutUs"));
-const Blogs                 = lazy(() => import("./pages/Blogs"));
-const HelpCenter            = lazy(() => import("./pages/HelpCenter"));
-const Resources             = lazy(() => import("./pages/Resources"));
-const ContactUs             = lazy(() => import("./pages/ContactUs"));
+// The seven website pages (home, about-us, blogs, help-center, resources, contact-us,
+// employee-learning-cloud) are rendered by SiteSlugPage from the website CMS content.
+const SiteSlugPage          = lazy(() => import("./pages/SiteSlugPage"));
+const SitePreviewPage       = lazy(() => import("./pages/SitePreviewPage"));
+const SiteAdminRedirect     = lazy(() => import("./pages/SiteAdminRedirect"));
 const Login                 = lazy(() => import("./pages/Login"));
 const Register              = lazy(() => import("./pages/Register"));
 const ForgotPassword         = lazy(() => import("./pages/ForgotPassword"));
@@ -71,7 +69,7 @@ function RootRoute() {
   const { user, loading } = useAuth();
   if (loading) return <PageLoader />;
   if (user) return <Navigate to="/dashboard" replace />;
-  return <Landing />;
+  return <SiteSlugPage slug="home" />;
 }
 
 /* ── Route guards ─────────────────────────────────────── */
@@ -124,12 +122,10 @@ function AppContent() {
         <Route path="/register"                element={<Register />} />
         <Route path="/forgot-password"         element={<ForgotPassword />} />
         <Route path="/accept-invite"           element={<AcceptInvite />} />
-        <Route path="/about-us"                element={<AboutUs />} />
-        <Route path="/blogs"                   element={<Blogs />} />
-        <Route path="/help-center"             element={<HelpCenter />} />
-        <Route path="/resources"               element={<Resources />} />
-        <Route path="/contact-us"              element={<ContactUs />} />
-        <Route path="/employee-learning-cloud" element={<EmployeeLearningCloud />} />
+        {/* The website CMS: the dashboard's live preview, and the site's own admin address
+            (which is not the LMS dashboard at /dashboard). */}
+        <Route path="/cms-preview"             element={<SitePreviewPage />} />
+        <Route path="/admin"                   element={<SiteAdminRedirect />} />
 
         {/* Dashboard shell */}
         <Route path="/dashboard" element={<ProtectedRoute><DashboardLayout /></ProtectedRoute>}>
@@ -193,6 +189,10 @@ function AppContent() {
           {/* Settings */}
           <Route path="settings" element={<Guard permission={PERM.settingsUpdate}><BrandSettings /></Guard>} />
         </Route>
+
+        {/* The public website's other pages, by address. Last on purpose: every address
+            above belongs to the app, and an address with no page goes back to "/". */}
+        <Route path="/:slug" element={<SiteSlugPage />} />
 
       </Routes>
     </Suspense>

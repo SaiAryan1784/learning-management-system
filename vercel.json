@@ -1,5 +1,16 @@
 {
+  "cleanUrls": true,
+  "headers": [
+    {
+      "source": "/cms-schema.json",
+      "headers": [{ "key": "Access-Control-Allow-Origin", "value": "*" }]
+    }
+  ],
   "rewrites": [
+    {
+      "source": "/cms-api/(.*)",
+      "destination": "https://pos-api.learningopts.com/api/cms/$1"
+    },
     {
       "source": "/api/(.*)",
       "destination": "https://api.learningopts.com/api/$1"
