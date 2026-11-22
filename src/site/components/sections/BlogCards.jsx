@@ -1,5 +1,6 @@
 import SiteLink from "../SiteLink";
 import RichText from "../../RichText.jsx";
+import { imageUrl, imageSizeProps } from "../../imageUrl.js";
 
 export default function BlogCards({ readMoreLabel, posts = [] }) {
   return (
@@ -10,7 +11,7 @@ export default function BlogCards({ readMoreLabel, posts = [] }) {
             <div className="col-lg-4 col-md-6" key={i} data-aos="fade-up">
               <div className="blog-card h-100 shadow-sm border-0">
                 <div className="blog-img-box">
-                  <img src={post.image?.src} alt={post.image?.alt} className="card-img-top" />
+                  <img src={imageUrl(post.image) || undefined} alt={post.image?.alt} className="card-img-top" {...imageSizeProps(post.image)} />
                   <span className="blog-date">{post.date}</span>
                 </div>
                 <div className="card-body p-4">

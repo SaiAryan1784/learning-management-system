@@ -1,5 +1,6 @@
 import SiteLink from "../SiteLink";
 import RichText from "../../RichText.jsx";
+import { imageUrl, imageSizeProps } from "../../imageUrl.js";
 
 export default function Hero({ tag = {}, titleBefore, highlight, titleAfter, lead, features = [], cta = {}, image = {}, topStat = {}, bottomStat = {} }) {
   return (
@@ -33,10 +34,9 @@ export default function Hero({ tag = {}, titleBefore, highlight, titleAfter, lea
           <div className="col-lg-6">
             <div className="hero-image-wrapper" data-aos="fade-up" data-aos-delay="300">
               <img
-                src={image.src}
+                src={imageUrl(image) || undefined}
                 alt={image.alt}
-                className="img-fluid hero-image"
-              />
+                className="img-fluid hero-image" {...imageSizeProps(image)} />
               <div className="stat-card top-right">
                 <div className="stat-value">{topStat.value}</div>
                 <div className="stat-label">{topStat.label}</div>

@@ -1,5 +1,10 @@
 {
+  "cleanUrls": true,
   "rewrites": [
+    {
+      "source": "/cms-api/(.*)",
+      "destination": "https://pos-api.learningopts.com/api/cms/$1"
+    },
     {
       "source": "/api/(.*)",
       "destination": "https://api.learningopts.com/api/$1"

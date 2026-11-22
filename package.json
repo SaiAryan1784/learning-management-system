@@ -6,7 +6,7 @@
   "scripts": {
     "copy:pdfjs": "node scripts/copy-pdfjs-assets.mjs",
     "dev": "npm run copy:pdfjs && vite",
-    "build": "npm run copy:pdfjs && vite build",
+    "build": "npm run copy:pdfjs && node scripts/site-snapshot.mjs && vite build && node scripts/site-meta.mjs",
     "preview": "vite preview",
     "test": "vitest run",
     "check:access": "node scripts/check-access.mjs scripts/role-presets.json",

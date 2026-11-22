@@ -1,4 +1,5 @@
 import RichText from "../../RichText.jsx";
+import { imageUrl, imageSizeProps } from "../../imageUrl.js";
 
 function Track({ className, aos, delay, logos }) {
   return (
@@ -6,7 +7,7 @@ function Track({ className, aos, delay, logos }) {
       <div className={`clients-track ${className}`} data-aos={aos} data-aos-delay={delay}>
         {logos.map((item, i) => (
           <div className="clients-slide" key={i}>
-            <img src={item.logo?.src} className="img-fluid" alt={item.logo?.alt} />
+            <img src={imageUrl(item.logo) || undefined} className="img-fluid" alt={item.logo?.alt} {...imageSizeProps(item.logo)} />
           </div>
         ))}
       </div>

@@ -1,5 +1,6 @@
 import SiteLink from "../SiteLink";
 import RichText from "../../RichText.jsx";
+import { imageUrl, imageSizeProps } from "../../imageUrl.js";
 
 export default function Services({ heading, intro, subtitle, title, description, image = {}, cards = [] }) {
   return (
@@ -23,7 +24,7 @@ export default function Services({ heading, intro, subtitle, title, description,
               </div>
               <div className="services-image-container">
                 <div className="services-image">
-                  <img src={image.src} alt={image.alt} className="img-fluid" />
+                  <img src={imageUrl(image) || undefined} alt={image.alt} className="img-fluid" {...imageSizeProps(image)} />
                 </div>
               </div>
             </div>

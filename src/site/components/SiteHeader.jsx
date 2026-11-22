@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../../auth/AuthContext";
 import SiteLink from "./SiteLink";
+import { imageUrl, imageSizeProps } from "../imageUrl.js";
 
 /**
  * The header. `chrome.headerStyle` is "menu" on the home page (logo, drop-down menu,
@@ -25,7 +26,7 @@ export default function SiteHeader({ logo = {}, logoHref, menu = [], loginLabel,
             <div className="nav-container">
               <div className="logo">
                 <SiteLink href={logoHref}>
-                  <img src={logo.src} className="nv-img" alt={alt} />
+                  <img src={imageUrl(logo) || undefined} className="nv-img" alt={alt} {...imageSizeProps(logo)} />
                 </SiteLink>
               </div>
             </div>
@@ -40,7 +41,7 @@ export default function SiteHeader({ logo = {}, logoHref, menu = [], loginLabel,
       <div className="mx-wd">
         <nav id="navbar">
           <div className="nav-container">
-            <div className="logo"><img src={logo.src} className="nv-img" alt={alt} /> </div>
+            <div className="logo"><img src={imageUrl(logo) || undefined} className="nv-img" alt={alt} {...imageSizeProps(logo)} /> </div>
             <ul className={`nav-menu ${menuOpen ? "open" : ""}`}>
               <li className="nv-menu cls" onClick={(e) => { e.preventDefault(); setMenuOpen(false); }}><span className="nav-link">&times;</span></li>
               {menu.map((item, i) => {

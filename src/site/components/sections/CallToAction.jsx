@@ -1,5 +1,6 @@
 import SiteLink from "../SiteLink";
 import RichText from "../../RichText.jsx";
+import { imageUrl, imageSizeProps } from "../../imageUrl.js";
 
 export default function CallToAction({ heading, text, button = {}, image = {} }) {
   return (
@@ -19,10 +20,9 @@ export default function CallToAction({ heading, text, button = {}, image = {} })
           </div>
           <div className="cta-image" data-aos="fade-left" data-aos-delay="300">
             <img
-              src={image.src}
+              src={imageUrl(image) || undefined}
               alt={image.alt}
-              className="img-fluid"
-            />
+              className="img-fluid" {...imageSizeProps(image)} />
           </div>
         </div>
       </div>

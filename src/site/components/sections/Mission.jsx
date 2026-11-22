@@ -1,4 +1,5 @@
 import RichText from "../../RichText.jsx";
+import { imageUrl, imageSizeProps } from "../../imageUrl.js";
 
 export default function Mission({ heading, lead, body, stats = [], image = {} }) {
   return (
@@ -24,7 +25,7 @@ export default function Mission({ heading, lead, body, stats = [], image = {} })
           </div>
           <div className="col-lg-6" data-aos="zoom-in">
             <div className="about-img-wrapper">
-              <img src={image.src} alt={image.alt} className="img-fluid rounded-4 shadow" />
+              <img src={imageUrl(image) || undefined} alt={image.alt} className="img-fluid rounded-4 shadow" {...imageSizeProps(image)} />
             </div>
           </div>
         </div>

@@ -1,5 +1,6 @@
 import SiteLink from "./SiteLink";
 import RichText from "../RichText.jsx";
+import { imageUrl, imageSizeProps } from "../imageUrl.js";
 
 /**
  * The footer. Three things differ from page to page today and are kept, as `chrome`:
@@ -21,7 +22,7 @@ export default function SiteFooter({
         <div className="container-fluid footer-top">
           <div className="row">
             <div className="col-lg-12 text-center">
-              <img src={logo.src} className="nv-img" alt={alt} />
+              <img src={imageUrl(logo) || undefined} className="nv-img" alt={alt} {...imageSizeProps(logo)} />
               <div className="footer-contact pt-3">
                 <p>{tagline}</p>
                 <p><RichText value={shortDescription} /></p>
@@ -43,7 +44,7 @@ export default function SiteFooter({
         <div className="row">
           <div className="col-lg-12 col-md-12 text-center">
             <SiteLink href={logoHref} toThisPage={toThisPage} className="logo d-flex align-items-center justify-content-center">
-              <img src={logo.src} className="nv-img" alt={alt} />
+              <img src={imageUrl(logo) || undefined} className="nv-img" alt={alt} {...imageSizeProps(logo)} />
             </SiteLink>
             <div className="footer-contact pt-3">
               <p>{tagline}</p>

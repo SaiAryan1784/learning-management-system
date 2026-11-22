@@ -1,5 +1,6 @@
 import { useState } from "react";
 import RichText from "../../RichText.jsx";
+import { imageUrl, imageSizeProps } from "../../imageUrl.js";
 
 export default function TabShowcase({ tabs = [] }) {
   const [activeTab, setActiveTab] = useState(0);
@@ -31,11 +32,10 @@ export default function TabShowcase({ tabs = [] }) {
             <div className="image-display shadow-lg rounded-4 overflow-hidden bg-white">
               {current && (
                 <img
-                  src={current.image?.src}
+                  src={imageUrl(current.image) || undefined}
                   alt={current.image?.alt}
                   className="img-fluid fade-in-image"
-                  key={activeTab}
-                />
+                  key={activeTab} {...imageSizeProps(current.image)} />
               )}
             </div>
           </div>

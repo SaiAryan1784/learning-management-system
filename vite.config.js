@@ -37,6 +37,16 @@ export default defineConfig({
     include: ["src/**/*.test.{js,jsx}"],
     setupFiles: ["src/site/__tests__/setup.js"],
   },
+  server: {
+    proxy: {
+      // The public website reads its CMS content through this same-origin path.
+      "/cms-api": {
+        target: process.env.VITE_CMS_PROXY_TARGET || "https://pos-api.learningopts.com",
+        changeOrigin: true,
+        rewrite: (p) => p.replace(/^\/cms-api/, "/api/cms"),
+      },
+    },
+  },
   resolve: {
     alias: [
       // Exact match — redirects `import toastr from "toastr"` to sonner wrapper.
