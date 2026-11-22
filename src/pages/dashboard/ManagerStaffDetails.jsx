@@ -2,6 +2,10 @@ import { useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
 import api from "../../api/api";
 import toastr from "toastr";
+import { useAuth } from "../../auth/AuthContext";
+import { PERM } from "../../auth/access";
+import { downloadStaffCertificates } from "../../utils/downloadCertificates";
+import { Button } from "../../components/ui";
 import { PageHeader } from "../../components/ui/PageHeader";
 import { StatCard } from "../../components/ui/StatCard";
 import { PageLoader } from "../../components/ui/Spinner";
@@ -9,10 +13,12 @@ import { ProgressBar } from "../../components/ui/ProgressBar";
 
 export default function ManagerStaffDetails() {
   const { staffId } = useParams();
+  const { hasPermission } = useAuth();
 
   const [loading, setLoading] = useState(true);
   const [staffData, setStaffData] = useState(null);
   const [expandedCourses, setExpandedCourses] = useState({});
+  const [downloading, setDownloading] = useState(false);
 
   useEffect(() => { loadProgress(); }, [staffId]);
 
@@ -25,6 +31,17 @@ export default function ManagerStaffDetails() {
       toastr.error("Failed to load staff progress");
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleDownload = async () => {
+    try {
+      setDownloading(true);
+      await downloadStaffCertificates(staffId);
+    } catch (err) {
+      toastr.error(err.message);
+    } finally {
+      setDownloading(false);
     }
   };
 
@@ -54,6 +71,17 @@ export default function ManagerStaffDetails() {
   return (
     <div className="space-y-5">
       <PageHeader title={staff?.name || "Staff Details"} subtitle={staff?.email}>
+        {hasPermission(PERM.certificatesDownload) && (
+          <Button
+            variant="secondary"
+            size="sm"
+            loading={downloading}
+            leadingIcon={<i className="fa-solid fa-download text-xs" />}
+            onClick={handleDownload}
+          >
+            Download certificates
+          </Button>
+        )}
         <div className="flex items-center gap-2 bg-emerald/10 border border-emerald/20 rounded-lg px-4 py-2">
           <span className="text-2xl font-bold text-emerald">{overallPercent}%</span>
           <span className="text-xs text-brand-muted font-semibold uppercase tracking-wide">Overall</span>

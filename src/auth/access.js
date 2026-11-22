@@ -36,6 +36,9 @@ export const PERM = Object.freeze({
 
   staffRead: "staff:read",
   staffCreate: "staff:create",
+  // Removing a provider keeps their certificates; head office switches this
+  // per role on the Roles screen.
+  staffRemove: "staff:delete",
   locationsRead: "locations:read",
   locationsCreate: "locations:create",
   locationsUpdate: "locations:update",
@@ -57,6 +60,8 @@ export const PERM = Object.freeze({
   // staff:read — the API requires both (backend certificate.routes.ts).
   certificatesTeam: "staff:read",
   certificatesRevoke: "certificates:revoke",
+  // All of a person's completed certificates as PDFs in one zip.
+  certificatesDownload: "certificates:download",
   coursesUpdate: "courses:update",
   settingsRead: "settings:read",
   settingsUpdate: "settings:update",
@@ -183,6 +188,7 @@ export function certificateCapabilities(hasPermission) {
     // "Edit design" saves the course or path itself.
     canEditDesigns: hasPermission(PERM.coursesUpdate),
     canDesignTemplate: hasPermission(PERM.settingsUpdate),
+    canDownloadAll: hasPermission(PERM.certificatesDownload),
   };
 }
 

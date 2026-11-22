@@ -13,6 +13,24 @@ import {
   FormField,
 } from "../../components/ui";
 
+// Permissions head office can switch per role, including built-in roles. The
+// labels replace the bare action name ("delete") wherever it is printed, since
+// "staff: delete" reads as destroying a person when it only removes access.
+const DELEGABLE_LABELS = {
+  "staff:delete": "remove staff",
+  "certificates:download": "download all",
+};
+const DELEGABLE_OPTIONS = {
+  "staff:delete": {
+    label: "Remove staff",
+    hint: "Removes a person's access and frees their seat. Their certificates are kept.",
+  },
+  "certificates:download": {
+    label: "Download all certificates",
+    hint: "Download every completed certificate for a person as PDFs.",
+  },
+};
+
 export default function OwnerRoles() {
   const [roles, setRoles] = useState([]);
   const [modules, setModules] = useState([]);
@@ -21,6 +39,10 @@ export default function OwnerRoles() {
   const [openPop, setOpenPop] = useState(false);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
+  const [delegablePermissions, setDelegablePermissions] = useState([]);
+  const [delegateTarget, setDelegateTarget] = useState(null);
+  const [delegateForm, setDelegateForm] = useState([]);
+  const [savingDelegated, setSavingDelegated] = useState(false);
 
   const loadRoles = async () => {
     try {
@@ -30,6 +52,7 @@ export default function OwnerRoles() {
       }
       const res = await api.get("/roles");
       setRoles(res.data.roles || []);
+      setDelegablePermissions(res.data.delegablePermissions || []);
     } catch (err) {
       toastr.error("Failed to load roles.", "error");
     } finally {
@@ -123,6 +146,29 @@ export default function OwnerRoles() {
     setOpenPop(true);
   };
 
+  const openDelegated = (role) => {
+    setDelegateTarget(role);
+    setDelegateForm((role.permissions || []).filter((p) => delegablePermissions.includes(p)));
+  };
+
+  const toggleDelegated = (perm) => {
+    setDelegateForm((prev) => (prev.includes(perm) ? prev.filter((p) => p !== perm) : [...prev, perm]));
+  };
+
+  const handleSaveDelegated = async () => {
+    try {
+      setSavingDelegated(true);
+      await api.patch(`/roles/${delegateTarget._id}/delegated`, { permissions: delegateForm });
+      toastr.success("Role permissions updated");
+      setDelegateTarget(null);
+      loadRoles();
+    } catch (err) {
+      toastr.error(err.response?.data?.message || err.response?.data?.error || "Failed to update role permissions");
+    } finally {
+      setSavingDelegated(false);
+    }
+  };
+
   const resetForm = () => {
     setForm({ name: "", permissions: [] });
     setEditId(null);
@@ -138,7 +184,7 @@ export default function OwnerRoles() {
     return permissions.reduce((acc, perm) => {
       const [module, action] = perm.split(":");
       if (!acc[module]) acc[module] = [];
-      acc[module].push(action);
+      acc[module].push(DELEGABLE_LABELS[perm] || action);
       return acc;
     }, {});
   };
@@ -196,11 +242,18 @@ export default function OwnerRoles() {
                     </div>
                   </td>
                   <td>
-                    {!r.builtin && (
-                      <button className={actionBtn} onClick={() => handleEdit(r)} title="Edit Role">
-                        <i className="fa fa-edit text-xs"></i>
-                      </button>
-                    )}
+                    <div className="flex items-center gap-2">
+                      {!r.builtin && (
+                        <button className={actionBtn} onClick={() => handleEdit(r)} title="Edit Role">
+                          <i className="fa fa-edit text-xs"></i>
+                        </button>
+                      )}
+                      {!r.permissions.includes("*") && delegablePermissions.length > 0 && (
+                        <button className={actionBtn} onClick={() => openDelegated(r)} title="Team permissions">
+                          <i className="fa-solid fa-user-gear text-xs"></i>
+                        </button>
+                      )}
+                    </div>
                   </td>
                 </tr>
               );
@@ -209,6 +262,40 @@ export default function OwnerRoles() {
         </table>
       </TableContainer>
       )}
+
+      <Modal
+        isOpen={Boolean(delegateTarget)}
+        onClose={() => setDelegateTarget(null)}
+        title={`Team permissions: ${delegateTarget?.name || ""}`}
+        maxWidth="max-w-md"
+        footer={
+          <>
+            <Button variant="ghost" onClick={() => setDelegateTarget(null)}>Cancel</Button>
+            <Button variant="primary" loading={savingDelegated} onClick={handleSaveDelegated}>Save</Button>
+          </>
+        }
+      >
+        <div className="space-y-4">
+          {delegablePermissions.map((perm) => (
+            <label key={perm} className="flex items-start gap-2.5 cursor-pointer">
+              <input
+                type="checkbox"
+                className="mt-0.5 w-3.5 h-3.5 accent-emerald"
+                checked={delegateForm.includes(perm)}
+                onChange={() => toggleDelegated(perm)}
+              />
+              <span>
+                <span className="block text-sm font-semibold text-brand-text">
+                  {DELEGABLE_OPTIONS[perm]?.label || perm}
+                </span>
+                {DELEGABLE_OPTIONS[perm]?.hint && (
+                  <span className="block text-xs text-brand-muted">{DELEGABLE_OPTIONS[perm].hint}</span>
+                )}
+              </span>
+            </label>
+          ))}
+        </div>
+      </Modal>
 
       <Modal
         isOpen={openPop}
@@ -290,7 +377,7 @@ export default function OwnerRoles() {
                             checked={form.permissions.includes(perm)}
                             onChange={() => togglePermission(perm)}
                           />
-                          {actionName}
+                          {DELEGABLE_LABELS[perm] || actionName}
                         </label>
                       );
                     })}
