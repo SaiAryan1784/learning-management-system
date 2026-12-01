@@ -13,6 +13,7 @@ import SignaturePad from "../../components/lesson/SignaturePad";
 import FlipCard from "../../components/lesson/FlipCard";
 import "../../components/lesson/lessonContent.css";
 import { onFilePick } from "../../utils/fileInput";
+import { quizSubmitState } from "../../components/quiz/quizSubmitState";
 
 const BASE_URL = api.defaults.baseURL || "";
 // VITE_FILE_BASE_URL is set explicitly in .env.production so uploads always resolve
@@ -299,6 +300,12 @@ export default function StaffLessonView() {
   const [completing, setCompleting] = useState(false);
   const [responses, setResponses] = useState({}); // blockId -> value
   const [quizResult, setQuizResult] = useState(null);
+  // { attemptsUsed, maxAttempts, attemptsRemaining } for the open quiz, from
+  // the server. null until loaded (or on an API that predates it).
+  const [quizStatus, setQuizStatus] = useState(null);
+  // blockId -> true/false from the last submit: which questions were wrong,
+  // never what the right answer was.
+  const [questionResults, setQuestionResults] = useState({});
   // The outline is a jump-list, not the lesson. A real course here has 40+
   // lessons, so leaving it expanded buried the lesson itself thousands of
   // pixels down the page and learners reported "nothing loads".
@@ -337,7 +344,26 @@ export default function StaffLessonView() {
   useEffect(() => {
     setResponses({});
     setQuizResult(null);
+    setQuizStatus(null);
+    setQuestionResults({});
   }, [lessonId]);
+
+  // How many attempts the learner has left on this quiz, before they spend one.
+  const openLessonIsQuiz = (courseData?.lessons || []).some((l) => l._id === lessonId && l.option === "quiz");
+  const loadQuizStatus = async () => {
+    try {
+      const res = await api.get(`/courses/${courseId}/lessons/${lessonId}/quiz/me`);
+      if (typeof res.data?.attemptsRemaining === "number") {
+        const { attemptsUsed, maxAttempts, attemptsRemaining } = res.data;
+        setQuizStatus({ attemptsUsed, maxAttempts, attemptsRemaining });
+      }
+    } catch {
+      // Unknown is fine: the server still enforces the cap on submit.
+    }
+  };
+  useEffect(() => {
+    if (openLessonIsQuiz) loadQuizStatus();
+  }, [courseId, lessonId, openLessonIsQuiz]);
 
   // Next/Previous keep the learner mounted on the same route, so without this
   // they land on the new lesson still scrolled to wherever they finished the
@@ -431,19 +457,39 @@ export default function StaffLessonView() {
     try {
       setCompleting(true);
       const res = await api.post(`/courses/${courseId}/lessons/${lessonId}/quiz/submit`, payload);
-      setQuizResult(res.data.attempt);
+      const attempt = res.data.attempt;
+      setQuizResult(attempt);
+      setQuestionResults(Object.fromEntries((attempt.results || []).map((r) => [r.blockId, r.isCorrect])));
+      if (typeof attempt.attemptsRemaining === "number") {
+        setQuizStatus({
+          attemptsUsed: attempt.attemptsUsed,
+          maxAttempts: attempt.maxAttempts,
+          attemptsRemaining: attempt.attemptsRemaining,
+        });
+      }
       await loadProgress();
       if (res.data.attempt.passed) toastr.success(`Passed with ${res.data.attempt.scorePercent}%`);
       else toastr.warning(`Score ${res.data.attempt.scorePercent}% — did not pass`);
       (res.data?.newBadges || []).forEach((b) => toastr.success(`🏅 Badge earned: ${b.name}`));
     } catch (err) {
       toastr.error(err.response?.data?.message || "Submit failed");
+      // A refusal (out of attempts) means our count was stale; re-read it.
+      if (err.response?.status === 403) loadQuizStatus();
     } finally {
       setCompleting(false);
     }
   };
 
-  const setAnswer = (blockId, value) => setResponses((prev) => ({ ...prev, [blockId]: value }));
+  const setAnswer = (blockId, value) => {
+    setResponses((prev) => ({ ...prev, [blockId]: value }));
+    // A changed answer is no longer the one that was marked.
+    setQuestionResults((prev) => {
+      if (!(blockId in prev)) return prev;
+      const next = { ...prev };
+      delete next[blockId];
+      return next;
+    });
+  };
 
   const uploadAnswerFile = async (blockId, file) => {
     if (!file) return;
@@ -578,6 +624,7 @@ export default function StaffLessonView() {
   const questions = (currentLesson.blocks || []).filter((b) => b.category === "knowledge_check");
   const unansweredCount = questions.filter((b) => !isAnswered(b, responses[b._id])).length;
   const blockedByQuestions = !isQuiz && questions.length > 0 && unansweredCount > 0;
+  const quizSubmit = quizSubmitState({ questionCount: questions.length, unansweredCount, status: quizStatus });
 
   // A guide is one topic, so its last page ends the guide rather than silently
   // spilling the learner into the next one.
@@ -646,15 +693,53 @@ export default function StaffLessonView() {
             <Card padded className="!p-6">
               <div className="space-y-4">
                 {(currentLesson.blocks || []).map((block) => (
-                  <div key={block._id}>{renderBlock(block)}</div>
+                  <div
+                    key={block._id}
+                    className={
+                      questionResults[block._id] === false
+                        ? "rounded-lg ring-2 ring-red-300 p-3 -m-3"
+                        : questionResults[block._id] === true
+                          ? "rounded-lg ring-2 ring-emerald/40 p-3 -m-3"
+                          : undefined
+                    }
+                  >
+                    {renderBlock(block)}
+                    {block._id in questionResults && (
+                      <div className="mt-2">
+                        {questionResults[block._id] ? (
+                          <Badge tone="success" icon={<i className="fa-solid fa-check text-[0.6rem]" />}>Correct</Badge>
+                        ) : (
+                          <Badge tone="danger" icon={<i className="fa-solid fa-xmark text-[0.6rem]" />}>Incorrect — review this one</Badge>
+                        )}
+                      </div>
+                    )}
+                  </div>
                 ))}
               </div>
 
               {quizResult && (
                 <div className={`mt-5 rounded-lg p-4 ${quizResult.passed ? "bg-emerald-muted/60 text-emerald" : "bg-amber-100 text-amber-700"}`}>
                   <p className="font-semibold">
-                    {quizResult.passed ? "Passed" : "Not passed"} — {quizResult.scorePercent}% (attempt #{quizResult.attemptNo})
+                    {quizResult.passed ? "Passed" : "Not passed"} — {quizResult.scorePercent}%
+                    {typeof quizResult.attemptsUsed === "number"
+                      ? ` (attempt ${quizResult.attemptsUsed} of ${quizResult.maxAttempts})`
+                      : ` (attempt #${quizResult.attemptNo})`}
                   </p>
+                </div>
+              )}
+
+              {isQuiz && !(quizResult?.passed || alreadyPassed) && quizSubmit.message && (
+                <div
+                  className={`mt-5 rounded-lg border px-4 py-3 flex items-start gap-3 ${
+                    quizSubmit.tone === "danger"
+                      ? "border-red-300 bg-red-50 text-brand-danger"
+                      : quizSubmit.tone === "warning"
+                        ? "border-amber-300 bg-amber-50 text-amber-800"
+                        : "border-brand-border bg-canvas text-brand-muted"
+                  }`}
+                >
+                  <i className={`fa-solid ${quizSubmit.tone === "danger" ? "fa-lock" : "fa-circle-info"} text-sm mt-0.5`}></i>
+                  <p className="text-sm">{quizSubmit.message}</p>
                 </div>
               )}
 
@@ -687,7 +772,14 @@ export default function StaffLessonView() {
                       {advanceLabel}
                     </Button>
                   ) : (
-                    <Button variant="primary" loading={completing} trailingIcon={<i className="fa-solid fa-paper-plane text-xs" />} onClick={handleQuizSubmit}>
+                    <Button
+                      variant="primary"
+                      loading={completing}
+                      disabled={!quizSubmit.canSubmit}
+                      title={quizSubmit.canSubmit ? undefined : quizSubmit.message}
+                      trailingIcon={<i className="fa-solid fa-paper-plane text-xs" />}
+                      onClick={handleQuizSubmit}
+                    >
                       Submit Quiz
                     </Button>
                   )

@@ -10,6 +10,7 @@ import { PageHeader } from "../../components/ui/PageHeader";
 import { StatCard } from "../../components/ui/StatCard";
 import { PageLoader } from "../../components/ui/Spinner";
 import { ProgressBar } from "../../components/ui/ProgressBar";
+import StaffQuizAttempts from "../../components/quiz/StaffQuizAttempts";
 
 export default function ManagerStaffDetails() {
   const { staffId } = useParams();
@@ -146,6 +147,8 @@ export default function ManagerStaffDetails() {
           )}
         </div>
       </div>
+
+      <StaffQuizAttempts staffId={staffId} canReset={hasPermission(PERM.staffUpdate)} />
     </div>
   );
 }
