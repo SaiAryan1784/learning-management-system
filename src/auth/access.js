@@ -36,6 +36,8 @@ export const PERM = Object.freeze({
 
   staffRead: "staff:read",
   staffCreate: "staff:create",
+  // Editing a person, which includes giving them their quiz attempts back.
+  staffUpdate: "staff:update",
   // Removing a provider keeps their certificates; head office switches this
   // per role on the Roles screen.
   staffRemove: "staff:delete",
