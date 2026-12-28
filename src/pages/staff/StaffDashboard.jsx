@@ -357,13 +357,13 @@ export default function StaffDashboard() {
               title="No courses assigned to you"
               description={
                 isAdmin
-                  ? "You have published courses — use the Assign button on any course to assign it to yourself or staff."
+                  ? "To take training yourself, use the Assign button and tick your own name."
                   : "Once your admin assigns courses, they will show up here so you can start learning."
               }
               action={
                 isAdmin ? (
                   <Button variant="primary" size="sm" onClick={() => navigate("/dashboard/courses")}>
-                    Go to Courses
+                    {hasPermission("courses:create") ? "Go to Courses" : "Go to Paths"}
                     <i className="fa-solid fa-arrow-right ml-1.5 text-xs" />
                   </Button>
                 ) : null

@@ -2,6 +2,8 @@ import { useState, useEffect, useRef, useCallback } from "react";
 import api from "../../api/api";
 import VideoLightbox from "./VideoLightbox";
 import ChatMarkdown from "./ChatMarkdown";
+import { chatSuggestions } from "./chatSuggestions";
+import { useAuth } from "../../auth/AuthContext";
 
 const SESSION_KEY = "lms_chat_session_id";
 const MAX_MSG_LEN = 4000;
@@ -23,9 +25,8 @@ function formatTime(date) {
   return new Date(date).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
 }
 
-const QUICK_CHIPS = ["My courses", "My certificates", "What's overdue?"];
-
 export default function ChatWidget() {
+  const { hasPermission } = useAuth();
   const [open, setOpen] = useState(false);
   const [messages, setMessages] = useState([]);
   const [input, setInput] = useState("");
@@ -205,11 +206,11 @@ export default function ChatWidget() {
                 </div>
                 <p className="mb-1 text-sm font-semibold text-brand-text">Lucy</p>
                 <p className="mb-5 px-4 text-xs text-brand-muted leading-relaxed">
-                  Ask me about courses, progress, certificates, compliance, or team performance.
+                  Ask me about your training, or how to do something in the LMS.
                 </p>
                 {/* Quick chips */}
                 <div className="flex flex-wrap justify-center gap-2">
-                  {QUICK_CHIPS.map((chip) => (
+                  {chatSuggestions(hasPermission).map((chip) => (
                     <button
                       key={chip}
                       onClick={() => sendMessage(chip)}
