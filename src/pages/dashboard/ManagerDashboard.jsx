@@ -139,7 +139,7 @@ export default function ManagerDashboard() {
   const hasActivity = !!compliance || staffData.length > 0;
 
   const statusLine = !hasActivity
-    ? "Get started — add a course and assign it to your team."
+    ? "Get started — assign training to your team."
     : overdue > 0
     ? `${overdue} training${overdue > 1 ? "s" : ""} overdue across your team — worth a look.`
     : "Your team is on track — nothing overdue right now.";
@@ -148,8 +148,8 @@ export default function ManagerDashboard() {
     : readiness >= 85
     ? "Strong compliance. Keep it up."
     : readiness >= 60
-    ? "Getting there — a few learners to nudge."
-    : "Needs attention — assign or remind staff.";
+    ? "Getting there — a few learners to follow up with."
+    : "Needs attention — see who is behind in Team Pulse below.";
 
   return (
     <div className="space-y-6 pb-24">
