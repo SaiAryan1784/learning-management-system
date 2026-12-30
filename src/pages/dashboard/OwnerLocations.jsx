@@ -14,10 +14,11 @@ import {
 import { SectionLoader } from "../../components/ui/Spinner";
 import { useAuth } from "../../auth/AuthContext";
 import { PERM } from "../../auth/access";
+import { locationSeatText } from "../../utils/seats";
 
 const MAX_EMAILS = 5;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const emptyForm = () => ({ name: "", address: "", phone: "", emails: [""] });
+const emptyForm = () => ({ name: "", address: "", phone: "", emails: [""], staffSeats: "" });
 // Reads either shape, so this page works against a backend one release behind.
 const locEmails = (loc) => loc.emails ?? (loc.email ? [loc.email] : []);
 
@@ -30,6 +31,8 @@ export default function OwnerLocations() {
   const canCreate = hasPermission(PERM.locationsCreate);
   const canUpdate = hasPermission(PERM.locationsUpdate);
   const canDelete = hasPermission(PERM.locationsDelete);
+  // The agreed number of seats is head office's to set; the API refuses anyone else.
+  const canSetSeats = access?.orgWide === true;
   const canInviteOwner = hasPermission(PERM.staffCreate) && access?.orgWide === true;
   const [locations, setLocations] = useState([]);
   const [form, setForm] = useState(emptyForm);
@@ -95,7 +98,21 @@ export default function OwnerLocations() {
     const bad = emails.find((e) => !EMAIL_RE.test(e));
     if (bad) { toastr.error(`"${bad}" is not a valid email`, "error"); return; }
 
-    const payload = { name: form.name, address: form.address, phone: form.phone, emails, email: emails[0] || "" };
+    const seatText = String(form.staffSeats).trim();
+    const staffSeatLimit = seatText === "" ? null : Number(seatText);
+    if (staffSeatLimit !== null && (!Number.isInteger(staffSeatLimit) || staffSeatLimit < 1)) {
+      toastr.error("Staff seats must be a whole number of 1 or more, or blank for no limit", "error");
+      return;
+    }
+
+    const payload = {
+      name: form.name,
+      address: form.address,
+      phone: form.phone,
+      emails,
+      email: emails[0] || "",
+      ...(canSetSeats ? { staffSeatLimit } : {}),
+    };
 
     try {
       setSubmitting(true);
@@ -126,6 +143,7 @@ export default function OwnerLocations() {
       address: loc.address || "",
       phone: loc.phone || "",
       emails: locEmails(loc).length ? [...locEmails(loc)] : [""],
+      staffSeats: loc.staffSeatLimit ?? "",
     });
     setOpenPop(true);
   };
@@ -223,13 +241,14 @@ export default function OwnerLocations() {
               <th>Address</th>
               <th>Phone</th>
               <th>Emails</th>
+              <th>Seats used</th>
               <th>Actions</th>
             </tr>
           </thead>
           <tbody>
             {locations.length === 0 ? (
               <tr>
-                <td colSpan="5" className="text-center text-brand-muted py-8">
+                <td colSpan="6" className="text-center text-brand-muted py-8">
                   No locations found
                 </td>
               </tr>
@@ -249,6 +268,9 @@ export default function OwnerLocations() {
                     ) : (
                       <span className="text-brand-muted">—</span>
                     )}
+                  </td>
+                  <td className={loc.seats?.atLimit ? "font-semibold text-brand-danger" : ""}>
+                    {locationSeatText(loc.seats)}
                   </td>
                   <td>
                     <div className="flex items-center gap-2">
@@ -299,7 +321,7 @@ export default function OwnerLocations() {
           </>
         }
       >
-        <div className="space-y-4">
+        <div className="space-y-4 max-h-[50vh] overflow-y-auto pr-1">
           {[
             { label: "Location Name", field: "name", placeholder: "e.g. Head Office", required: true },
             { label: "Address", field: "address", placeholder: "123 Main Street" },
@@ -314,6 +336,22 @@ export default function OwnerLocations() {
               />
             </FormField>
           ))}
+
+          {canSetSeats && (
+            <FormField
+              label="Staff seats"
+              hint="The number agreed with the franchise owner. Everyone at this location counts, including the franchise owner and pending invites. Leave blank for no limit."
+            >
+              <Input
+                type="number"
+                min="1"
+                step="1"
+                placeholder="No limit"
+                value={form.staffSeats}
+                onChange={(e) => setForm({ ...form, staffSeats: e.target.value })}
+              />
+            </FormField>
+          )}
 
           <FormField
             label="Contact emails"
