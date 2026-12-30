@@ -19,6 +19,7 @@ import {
 } from "../../components/ui";
 import { nameFieldsFor, isPlaceholderName } from "../../utils/personName";
 import { inviteState } from "../../utils/staffInvite";
+import { canAddStaff, isFullFor, seatSubtitle } from "../../utils/seats";
 
 export default function OwnerStaff() {
   const { user, hasPermission, access } = useAuth();
@@ -29,7 +30,6 @@ export default function OwnerStaff() {
   // "org-wide" — so their invites start with their own location(s) ticked.
   const scoped = access?.orgWide !== true;
   const homeLocations = scoped ? (access?.locations || []).map((l) => (typeof l === "string" ? l : l?._id)).filter(Boolean) : [];
-  const blankForm = () => ({ email: "", roleId: "", locations: [...homeLocations], firstName: "", lastName: "" });
 
   // The page itself only needs staff:read, so roles that may view the team
   // without administering it (Manager) reach it. Each action is gated on the
@@ -43,17 +43,27 @@ export default function OwnerStaff() {
   const [staffList, setStaffList] = useState([]);
   const [roles, setRoles] = useState([]);
   const [locations, setLocations] = useState([]);
+  // Seat usage is computed server-side (see staffSeats.service) rather than
+  // derived from staffList here — the rules about who counts (platform admins,
+  // the owner's free seat) must not be duplicated in the UI and drift.
+  const [seats, setSeats] = useState(null);
+  // Starts with the viewer's own location(s) ticked, except any with no free seat.
+  const blankForm = () => ({
+    email: "",
+    roleId: "",
+    locations: homeLocations.filter((id) => !isFullFor(seats, id)),
+    firstName: "",
+    lastName: "",
+  });
   const [form, setForm] = useState(blankForm);
+  // Locations the person being edited already has a seat in.
+  const [heldLocations, setHeldLocations] = useState([]);
   const [loading, setLoading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [activeTab, setActiveTab] = useState("active");
   const [search, setSearch] = useState("");
   const [editStaffId, setEditStaffId] = useState(null);
   const [openPop, setOpenPop] = useState(false);
-  // Seat usage is computed server-side (see staffSeats.service) rather than
-  // derived from staffList here — the rules about who counts (platform admins,
-  // the owner's free seat) must not be duplicated in the UI and drift.
-  const [seats, setSeats] = useState(null);
   // Names live on the person's account, which exists only once they accept.
   const [editHasAccount, setEditHasAccount] = useState(false);
   const [resendTarget, setResendTarget] = useState(null);
@@ -123,6 +133,7 @@ export default function OwnerStaff() {
   const handleEdit = (staff) => {
     setEditStaffId(staff._id);
     setEditHasAccount(Boolean(staff.user));
+    setHeldLocations(staff.active ? staff.locations?.map((l) => l._id) || [] : []);
     setForm({
       email: staff.email,
       roleId: staff.role?._id || "",
@@ -134,9 +145,22 @@ export default function OwnerStaff() {
 
   const cancelEdit = () => {
     setEditStaffId(null);
+    setHeldLocations([]);
     setForm(blankForm());
     setOpenPop(false);
   };
+
+  // `roles` holds only the roles this person may hand out, and the API refuses
+  // removing anyone outside them (a Franchise Owner cannot remove another).
+  const canRemove = (s) =>
+    canDeleteStaff &&
+    s.email !== user?.email &&
+    (!scoped || roles.some((r) => String(r._id) === String(s.role?._id)));
+
+  // Someone who also works at another franchise only leaves this one.
+  const removeIsPartial =
+    scoped && Boolean(removeTarget?.locations?.some((l) => !homeLocations.includes(l._id)));
+  const addAllowed = canAddStaff(seats, scoped);
 
   const handleRemove = async () => {
     if (!removeTarget) return;
@@ -276,25 +300,24 @@ export default function OwnerStaff() {
     <div className="space-y-5">
       <PageHeader
         title="Staff"
-        subtitle={
-          seats
-            ? `${seats.used} of ${seats.limit} seats used`
-            : "Manage your team members"
-        }
+        subtitle={seatSubtitle(seats, scoped)}
       >
         {canCreateStaff && (
           <Button
             variant="primary"
             size="sm"
-            disabled={seats?.atLimit}
+            disabled={!addAllowed}
             title={
-              seats?.atLimit
-                ? `Staff limit reached (${seats.used} of ${seats.limit}). Remove or deactivate someone to free a seat.`
-                : undefined
+              addAllowed
+                ? undefined
+                : scoped
+                  ? "All seats are used. Remove someone to free a seat, or ask head office for more."
+                  : `Staff limit reached (${seats.used} of ${seats.limit}). Remove or deactivate someone to free a seat.`
             }
             leadingIcon={<i className="fa-solid fa-plus text-xs" />}
             onClick={() => {
               setEditStaffId(null);
+              setHeldLocations([]);
               setForm(blankForm());
               setOpenPop(true);
             }}
@@ -409,7 +432,7 @@ export default function OwnerStaff() {
                           <i className="fa fa-chart-line text-xs"></i>
                         </button>
                       )}
-                      {canDeleteStaff && s.email !== user?.email && (
+                      {canRemove(s) && (
                         <button
                           className={`${actionBtn} hover:bg-brand-danger/10 hover:text-brand-danger hover:border-brand-danger`}
                           onClick={() => setRemoveTarget(s)}
@@ -488,25 +511,34 @@ export default function OwnerStaff() {
             hint={scoped ? "They will belong to the location(s) you tick." : "Leave empty for org-wide access."}
           >
             <div className="flex flex-wrap gap-2">
-              {locations.map((loc) => (
-                <motion.label
-                  key={loc._id}
-                  whileTap={{ scale: 0.96 }}
-                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg border cursor-pointer transition-colors text-caption font-semibold ${
-                    form.locations.includes(loc._id)
-                      ? "bg-emerald-muted border-emerald text-emerald-hover"
-                      : "border-brand-border text-brand-muted hover:border-emerald/40"
-                  }`}
-                >
-                  <input
-                    type="checkbox"
-                    className="sr-only"
-                    checked={form.locations.includes(loc._id)}
-                    onChange={() => toggleLocation(loc._id)}
-                  />
-                  {loc.name}
-                </motion.label>
-              ))}
+              {locations.map((loc) => {
+                const ticked = form.locations.includes(loc._id);
+                const full = isFullFor(seats, loc._id, heldLocations);
+                return (
+                  <motion.label
+                    key={loc._id}
+                    whileTap={full ? undefined : { scale: 0.96 }}
+                    title={full ? "No free seats at this location" : undefined}
+                    className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg border transition-colors text-caption font-semibold ${
+                      full && !ticked ? "cursor-not-allowed opacity-60" : "cursor-pointer"
+                    } ${
+                      ticked
+                        ? "bg-emerald-muted border-emerald text-emerald-hover"
+                        : "border-brand-border text-brand-muted hover:border-emerald/40"
+                    }`}
+                  >
+                    <input
+                      type="checkbox"
+                      className="sr-only"
+                      checked={ticked}
+                      disabled={full && !ticked}
+                      onChange={() => toggleLocation(loc._id)}
+                    />
+                    {loc.name}
+                    {full && <span className="font-normal">(full)</span>}
+                  </motion.label>
+                );
+              })}
             </div>
           </FormField>
         </div>
@@ -530,8 +562,11 @@ export default function OwnerStaff() {
         }
       >
         <p className="text-sm text-brand-muted">
-          They lose access to Learning Opts straight away and their seat is freed. Their completed certificates are
-          kept, and stay downloadable from Certificates Admin under Removed staff.
+          {removeIsPartial
+            ? "They will be taken off your location and their seat here is freed. They also belong to another location, so their account and training stay open there."
+            : `They lose access to Learning Opts straight away and their seat is freed. Their completed certificates are kept, and stay downloadable from ${
+                hasPermission(PERM.certificatesManage) ? "Certificates Admin" : "Team Certificates"
+              } under Removed staff.`}
         </p>
       </Modal>
 

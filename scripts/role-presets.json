@@ -175,7 +175,8 @@
       "compliance:read",
       "compliance:run",
       "notifications:read",
-      "notifications:update"
+      "notifications:update",
+      "staff:delete"
     ]
   },
   {
